@@ -7,11 +7,22 @@
 
 import UIKit
 
-class GraphView: UIView {
+import UIKit
+import os.log
 
+class GraphView: UIView {
+    
+    // MARK: - Properties
     private let shapeLayer = CAShapeLayer()
+    
+    // Create a custom log category for drawing performance
+    private let logger = OSLog(subsystem: Bundle.main.bundleIdentifier ?? "com.app", category: "DrawingPerformance")
+    
     var data: [Double] = [] {
-        didSet { setNeedsLayout() }
+        didSet {
+            // Needs layout triggers layoutSubviews, which calls drawChart
+            setNeedsLayout()
+        }
     }
     
     // MARK: - Init
@@ -40,6 +51,7 @@ class GraphView: UIView {
     }
     
     private func drawChart() {
+        let startTime = CFAbsoluteTimeGetCurrent()
         guard !data.isEmpty else {
             shapeLayer.path = nil
             return
@@ -53,9 +65,9 @@ class GraphView: UIView {
         let path = UIBezierPath()
         let width = bounds.width
         let height = bounds.height
+        let count = CGFloat(data.count)
         for (index, value) in data.enumerated() {
-            let xPosition = width / CGFloat(data.count) * CGFloat(index + 1)
-            
+            let xPosition = width / count * CGFloat(index + 1)
             let normalizedY = CGFloat((value - minY) / denom)
             let yPosition = (1 - normalizedY) * height
             
@@ -71,5 +83,7 @@ class GraphView: UIView {
         shapeLayer.shadowOffset = CGSize(width: 0, height: 10)
         shapeLayer.shadowRadius = 10
         shapeLayer.shadowOpacity = 1.0
+        let timeElapsed = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
+        os_log("🎨 GRAPH DRAW: Plotted %d points in %.4f msec", log: logger, type: .debug, data.count, timeElapsed)
     }
 }
