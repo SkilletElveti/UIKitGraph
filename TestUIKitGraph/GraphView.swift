@@ -8,101 +8,68 @@
 import UIKit
 
 class GraphView: UIView {
-    
-    // MARK: - Properties
-    var dataPoints: [CGFloat] = [] {
+
+    private let shapeLayer = CAShapeLayer()
+    var data: [Double] = [] {
         didSet { setNeedsLayout() }
     }
     
-    var lineColor: UIColor = .systemBlue
-    var lineWidth: CGFloat = 2.0
-    var showGradient: Bool = true
-    
-    private let lineLayer = CAShapeLayer()
-    private let gradientLayer = CAGradientLayer()
-    private let fillMaskLayer = CAShapeLayer()
-
-    // MARK: - Initializers
+    // MARK: - Init
     override init(frame: CGRect) {
         super.init(frame: frame)
-        setupLayers()
+        setupLayer()
     }
-
+    
     required init?(coder: NSCoder) {
         super.init(coder: coder)
-        setupLayers()
+        setupLayer()
     }
-
-    private func setupLayers() {
-        // Line Layer Setup
-        lineLayer.fillColor = UIColor.clear.cgColor
-        lineLayer.strokeColor = lineColor.cgColor
-        lineLayer.lineWidth = lineWidth
-        lineLayer.lineJoin = .round
-        lineLayer.lineCap = .round
-        layer.addSublayer(lineLayer)
-        
-        // Gradient Setup
-        gradientLayer.colors = [
-            lineColor.withAlphaComponent(0.5).cgColor,
-            lineColor.withAlphaComponent(0.0).cgColor
-        ]
-        layer.addSublayer(gradientLayer)
-        gradientLayer.mask = fillMaskLayer
+    
+    private func setupLayer() {
+        shapeLayer.lineWidth = 2
+        shapeLayer.lineCap = .round
+        shapeLayer.lineJoin = .round
+        shapeLayer.fillColor = UIColor.clear.cgColor
+        layer.addSublayer(shapeLayer)
     }
-
+    
+    // MARK: - Drawing Logic
     override func layoutSubviews() {
         super.layoutSubviews()
-        drawGraph()
+        drawChart()
     }
-
-    // MARK: - Drawing Logic
-    private func drawGraph() {
-        guard dataPoints.count > 1 else { return }
-
+    
+    private func drawChart() {
+        guard !data.isEmpty else {
+            shapeLayer.path = nil
+            return
+        }
+        let minY = data.min() ?? 0
+        let maxY = data.max() ?? 0
+        let yAxis = maxY - minY
+        let denom = yAxis == 0 ? 1 : yAxis
+        let priceChange = (data.last ?? 0) - (data.first ?? 0)
+        let lineColor = priceChange >= 0 ? UIColor.green : UIColor.red
         let path = UIBezierPath()
-        let fillPath = UIBezierPath()
-        
         let width = bounds.width
         let height = bounds.height
-        let maxData = dataPoints.max() ?? 1
-        let minData = dataPoints.min() ?? 0
-        let range = maxData - minData == 0 ? 1 : maxData - minData
-        
-        let stepX = width / CGFloat(dataPoints.count - 1)
-        
-        // Helper to calculate Y position
-        func getY(for value: CGFloat) -> CGFloat {
-            // Inverse Y because UIKit's 0,0 is top-left
-            return height - ((value - minData) / range * height)
+        for (index, value) in data.enumerated() {
+            let xPosition = width / CGFloat(data.count) * CGFloat(index + 1)
+            
+            let normalizedY = CGFloat((value - minY) / denom)
+            let yPosition = (1 - normalizedY) * height
+            
+            if index == 0 {
+                path.move(to: CGPoint(x: xPosition, y: yPosition))
+            } else {
+                path.addLine(to: CGPoint(x: xPosition, y: yPosition))
+            }
         }
-
-        // Start Path
-        let firstPoint = CGPoint(x: 0, y: getY(for: dataPoints[0]))
-        path.move(to: firstPoint)
-        fillPath.move(to: CGPoint(x: 0, y: height)) // Bottom-left for fill
-        fillPath.addLine(to: firstPoint)
-
-        for i in 1..<dataPoints.count {
-            let point = CGPoint(x: CGFloat(i) * stepX, y: getY(for: dataPoints[i]))
-            path.addLine(to: point)
-            fillPath.addLine(to: point)
-        }
-
-        // Close fill path
-        fillPath.addLine(to: CGPoint(x: width, y: height))
-        fillPath.close()
-
-        // Update Layers
-        lineLayer.path = path.cgPath
-        lineLayer.strokeColor = lineColor.cgColor
-        
-        if showGradient {
-            gradientLayer.frame = bounds
-            fillMaskLayer.path = fillPath.cgPath
-            gradientLayer.isHidden = false
-        } else {
-            gradientLayer.isHidden = true
-        }
+        shapeLayer.path = path.cgPath
+        shapeLayer.strokeColor = lineColor.cgColor
+        shapeLayer.shadowColor = lineColor.cgColor
+        shapeLayer.shadowOffset = CGSize(width: 0, height: 10)
+        shapeLayer.shadowRadius = 10
+        shapeLayer.shadowOpacity = 1.0
     }
 }
